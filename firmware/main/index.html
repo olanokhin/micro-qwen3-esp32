@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>micro-qwen3</title>
 <style>
-/* The board as a studio: solder mask and copper traces. One column, the story comes first. */
+/* The board as a studio: solder mask and copper traces. One column on a phone, two on a wide screen; the story comes first. */
 :root {
   --bg: #e9efed; --panel: #fbfcfc; --ink: #132022; --muted: #5a6a6c; --line: #d3dcda;
   --copper: #a8561f; --copper-soft: #f2e2d5; --good: #2f7a4f;
@@ -31,8 +31,16 @@ header { display: flex; justify-content: space-between; align-items: baseline; g
 h1 { margin: 0; font: 600 22px/1.2 var(--mono); letter-spacing: -0.02em; }
 h1 span { color: var(--copper); }
 .chip { font: 12px/1.4 var(--mono); color: var(--muted); }
-.story { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 14px;
-  min-height: 220px; font: 18px/1.65 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+.story { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 18px 14px;
+  font: 18px/1.65 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere;
+  /* a fixed height: the story scrolls inside its box, so the meters and controls below never move while it is written.
+     Six whole lines (nine on a phone) + the paddings + 2px border */
+  height: calc(6 * 1.65em + 34px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+@media (max-width: 640px) { .story { height: calc(9 * 1.65em + 34px); } }
+/* the top padding is this strip: it stays in place while the text scrolls under it and fades out, so no line is cut
+   in half by the edge */
+.story::before { content: ""; display: block; position: sticky; top: 0; height: 18px; margin: 0 -18px;
+  background: linear-gradient(var(--panel) 30%, transparent); pointer-events: none; }
 .story .prompt { color: var(--copper); }
 .story .empty { color: var(--muted); font: italic 16px/1.6 var(--serif); }
 .story .queue { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--copper-soft); border-radius: 6px;
@@ -88,6 +96,21 @@ footer a { color: var(--copper); }
 footer { font: 12px/1.6 var(--mono); color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
 @media (max-width: 640px) { .controls { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 480px) { .meter { grid-template-columns: repeat(2, 1fr); } }
+/* A wide screen: two columns, and the whole page fits one screen with no page scroll. Left, what the chip writes;
+   right, what you ask for. The story box holds twelve lines (the order and eleven lines of text): a story of the
+   usual length fits whole, a longer one scrolls inside the box. */
+@media (min-width: 900px) {
+  .wrap { max-width: 1120px; padding: 20px 24px; display: grid; gap: 14px 28px;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "head head" "story form" "meter form" "foot foot"; }
+  header { grid-area: head; }
+  .story { grid-area: story; height: calc(12 * 1.65em + 34px); }
+  .meter { grid-area: meter; }
+  form { grid-area: form; }
+  footer { grid-area: foot; }
+  .controls { grid-template-columns: repeat(2, 1fr); }
+  /* Generate sits on the bottom line of the column, level with the meters; a long status wraps beside it, not under */
+  .actions { margin-top: auto; flex-wrap: nowrap; min-height: 39px; }
+}
 </style>
 </head>
 <body>
@@ -97,7 +120,7 @@ footer { font: 12px/1.6 var(--mono); color: var(--muted); border-top: 1px solid 
     <div class="chip" id="chip">ESP32-S3 · no cloud</div>
   </header>
 
-  <div class="story" id="story" aria-live="polite"><span class="empty">Give the model up to three English words and it will write a short story with them, right on the chip. Every token below is computed by the microcontroller, no internet needed.</span></div>
+  <div class="story" id="story" aria-live="polite" tabindex="0"><span class="empty">Give the model up to three English words and it will write a short story with them, right on the chip. Every token below is computed by the microcontroller, no internet needed.</span></div>
 
   <div class="meter">
     <div><div class="k">tokens</div><div class="v" id="m-n">0</div></div>
@@ -145,7 +168,7 @@ footer { font: 12px/1.6 var(--mono); color: var(--muted); border-top: 1px solid 
 <script>
 const $ = id => document.getElementById(id);
 const story = $("story"), go = $("go"), stop = $("stop"), status = $("status");
-let es = null, t0 = 0, n = 0, timer = null;
+let es = null, t0 = 0, n = 0, n0 = 0, timer = null;   // n0: tokens that came with the first batch
 
 for (const [id, out] of [["t", "v-t"], ["k", "v-k"], ["n", "v-n"]]) {
   const el = $(id), show = () => $(out).textContent = el.value;
@@ -207,7 +230,9 @@ function setRunning(on) { go.disabled = on; stop.hidden = !on; }
 function tick() {
   const s = (performance.now() - t0) / 1000;
   $("m-t").textContent = s.toFixed(1) + " s";
-  if (n > 1 && s > 0) $("m-tps").textContent = (n / s).toFixed(1);
+  // live speed: tokens after the first batch over the time since it. The first batch is left out: its tokens were
+  // computed before the clock started, and counting them showed thousands of tokens per second for a moment.
+  if (n > n0 && s >= 0.3) $("m-tps").textContent = ((n - n0) / s).toFixed(1);
 }
 function finish(msg, err) {
   if (es) { es.close(); es = null; }
@@ -230,7 +255,8 @@ $("f").addEventListener("submit", e => {
   const cur = document.createElement("span"); cur.className = "cursor";
   const wait = document.createElement("div"); wait.className = "queue"; wait.hidden = true;
   story.append(wait, pr, gen, cur);
-  story.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  // bring the story into view only if it is not there already ("nearest"): when it is visible, the page stays still
+  story.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   n = 0; t0 = performance.now(); $("m-n").textContent = "0"; $("m-tps").textContent = "—";
   status.textContent = "the board is thinking…"; status.className = "status";
   setRunning(true);
@@ -243,10 +269,12 @@ $("f").addEventListener("submit", e => {
   es.onmessage = ev => {
     const [piece, k] = JSON.parse(ev.data);   // the board sends tokens in batches: ["text", token count]
     if (n === 0) {   // speed is measured from the first token
-      t0 = performance.now(); status.textContent = "the board is writing your story…";
+      t0 = performance.now(); n0 = k; status.textContent = "the board is writing your story…";
       const w = story.querySelector(".queue"); if (w) w.hidden = true;
     }
+    const follow = story.scrollHeight - story.scrollTop - story.clientHeight < 40;   // at the end of the text, not scrolled up by the reader
     gen.textContent += piece; n += k;
+    if (follow) story.scrollTop = story.scrollHeight;   // keep the newest words in view
     $("m-n").textContent = n;
   };
   es.addEventListener("done", ev => {
