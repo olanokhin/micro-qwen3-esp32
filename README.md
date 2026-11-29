@@ -29,11 +29,11 @@ You need an ESP32-S3 module with 16 MB flash and 8 MB PSRAM (N16R8).
 
 **From the browser.** Open [tensorlupa.com/flash](https://tensorlupa.com/flash) in Chrome or Edge on a computer, plug the board in and press one button. The page walks you through every step.
 
-**From a terminal, without ESP-IDF.** Download `micro-qwen3-esp32s3-v1.2.1.bin` from the [latest release](../../releases/latest): it holds the bootloader, the partition table, the firmware and the model in one file.
+**From a terminal, without ESP-IDF.** Download `micro-qwen3-esp32s3-v1.2.2.bin` from the [latest release](../../releases/latest): it holds the bootloader, the partition table, the firmware and the model in one file.
 
 ```bash
 pip install esptool
-esptool.py --chip esp32s3 --port PORT write_flash 0x0 micro-qwen3-esp32s3-v1.2.1.bin
+esptool.py --chip esp32s3 --port PORT write_flash 0x0 micro-qwen3-esp32s3-v1.2.2.bin
 ```
 
 **From source,** with ESP-IDF 5.3:
