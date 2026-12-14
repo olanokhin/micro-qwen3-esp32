@@ -2,6 +2,8 @@
 
 [![Try it in TensorLupa](https://img.shields.io/badge/TensorLupa-try_in_browser-f2b33d)](https://tensorlupa.com/models/micro-qwen3) [![Flash a board from the browser](https://img.shields.io/badge/ESP32--S3-flash_from_browser-555)](https://tensorlupa.com/flash) [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-weights-ffd21e)](https://huggingface.co/olanokhin/micro-qwen3) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE) [![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/olanokhin)
 
+**On the site:** [About the model](https://tensorlupa.com/models/micro-qwen3) · [How it was made](https://tensorlupa.com/docs/model/how-it-was-made/)
+
 A language model with **1,056,656 parameters** that writes short stories on an ESP32-S3 microcontroller, offline, at about **72 tokens per second**. Name up to three words, for example *dragon, cookie, school*, and the board writes a story that uses all of them.
 
 ![The board's own web page: a tap on "dragon, cookie, school", and the story appears as the chip writes it](docs/demo.gif)
